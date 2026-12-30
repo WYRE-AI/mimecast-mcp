@@ -24,7 +24,7 @@ vi.mock('../utils/client.js', async (importOriginal) => {
 
 import { startHttpTransport } from '../index.js';
 
-const S2S_SECRET = 's2s-do-not-log-7f3a';
+const S2S_SECRET = 's2s-do-not-log-7f3a-long-test-secret';
 const ENV_CLIENT_ID = 'env-client-id-must-not-be-used';
 
 const ENV_KEYS = [
@@ -400,5 +400,25 @@ describe('HTTP /mcp authentication', () => {
     } finally {
       await server.close();
     }
+  });
+});
+
+describe('HTTP auth mode configuration', () => {
+  it('rejects unknown mode before binding', async () => {
+    process.env.AUTH_MODE = 'invalid';
+    process.env.CONDUIT_S2S_SECRET = S2S_SECRET;
+    const logs = captureStderr();
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => { throw new Error('exit'); });
+    try {
+      await expect(startHttpTransport()).rejects.toThrow('exit');
+      expect(exit).toHaveBeenCalledWith(1);
+      expect(logs.text()).toContain('Invalid AUTH_MODE');
+    } finally { exit.mockRestore(); logs.restore(); }
+  });
+  it.each([undefined, '', 'env', 'gateway'])('starts with mode %s', async (mode) => {
+    if (mode !== undefined) process.env.AUTH_MODE = mode;
+    process.env.CONDUIT_S2S_SECRET = S2S_SECRET;
+    const server = await listen();
+    await server.close();
   });
 });

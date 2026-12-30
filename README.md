@@ -9,6 +9,41 @@ This is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) serve
 
 > **Part of the [MSP Claude Plugins](https://github.com/WYRE-AI) ecosystem** — a growing suite of AI integrations for the MSP stack. Built by MSPs, for MSPs.
 
+## Deployment models
+
+### Behind Conduit (supported)
+
+Behind Conduit, CONDUIT_S2S_SECRET is the per-vendor key Conduit issues, not a shared master secret.
+
+Conduit runs `mimecast-mcp` as a container sidecar and calls it through the Conduit gateway.
+The gateway signs every `/mcp` request with `X-Gateway-S2S`. The sidecar receives its own
+`CONDUIT_S2S_SECRET`. This is the supported production path.
+
+### Self-hosted Node container (supported, with S2S)
+
+Set `MCP_TRANSPORT=http` and provide `CONDUIT_S2S_SECRET`. Choose `AUTH_MODE=gateway`
+(the image default) for per-request Mimecast headers or `AUTH_MODE=env` for environment
+credentials. Both modes require a valid `X-Gateway-S2S` header on every `/mcp` request.
+Without the secret, the HTTP server refuses to start unless `MCP_ALLOW_INSECURE_DEV=1`
+and `MCP_HTTP_HOST` is a loopback address. This exception is for local development only.
+
+### Self-hosted Cloudflare Worker (not supported for production)
+
+Set `CONDUIT_S2S_SECRET` as a Worker secret. The Worker (`src/worker.ts`) requires a valid
+`X-Gateway-S2S` header signed with that secret on every `/mcp` request except `OPTIONS`
+preflight. Missing, invalid, or expired signatures return 401. A missing or blank secret
+returns 503 unless you set `MCP_ALLOW_INSECURE_DEV=1` for local development only.
+Known placeholder secrets always return 503.
+
+The Worker defaults to `AUTH_MODE=env` and reads Mimecast credentials from Worker bindings.
+Set `AUTH_MODE=gateway` to require the [Mimecast request headers](#http-authentication).
+By default the Worker sends no `Access-Control-Allow-Origin` header. Set `CORS_ALLOWED_ORIGINS`
+to a comma-separated list of exact origins to echo matching origins with `Vary: Origin`.
+
+### Durable Objects
+
+This repo does not ship a Durable Object entry.
+
 ## Installation
 
 ```bash
@@ -31,7 +66,7 @@ Copy [`.env.example`](.env.example) and set the variables below.
 | `MCP_HTTP_HOST` | No | Bind address when `MCP_TRANSPORT=http`. Defaults to `127.0.0.1`. The container image sets `0.0.0.0`. |
 | `MCP_HTTP_PORT` | No | HTTP port. Defaults to `8080`. |
 
-`/health` and `/healthz` stay unauthenticated and do not read credentials. The stdio transport does not use `CONDUIT_S2S_SECRET`.
+`/health` and `/healthz` are health checks (no credentials required) and do not read credentials. The stdio transport does not use `CONDUIT_S2S_SECRET`.
 
 ### HTTP authentication
 
