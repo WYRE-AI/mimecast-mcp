@@ -178,6 +178,38 @@ describe('HTTP startup', () => {
     }
   });
 
+  it.each([
+    ['a 31-character secret', 'a'.repeat(31), false, 'shorter than 32 characters'],
+    ['a padded short secret in dev mode', 'b'.repeat(31), true, 'shorter than 32 characters'],
+    ['a placeholder in dev mode', 'ChangeMe', true, 'known placeholder'],
+  ] as const)('refuses %s', async (_, secret, dev, reason) => {
+    process.env.CONDUIT_S2S_SECRET = dev ? `  ${secret}  ` : secret;
+    if (dev) process.env.MCP_ALLOW_INSECURE_DEV = '1';
+    const logs = captureStderr();
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation((code) => {
+      throw new Error(`process.exit:${String(code)}`);
+    });
+
+    try {
+      await expect(startHttpTransport()).rejects.toThrow('process.exit:1');
+      expect(logs.text()).toContain(reason);
+      expect(logs.text()).not.toContain(secret);
+    } finally {
+      exitSpy.mockRestore();
+      logs.restore();
+    }
+  });
+
+  it('starts with a 32-character secret', async () => {
+    process.env.CONDUIT_S2S_SECRET = 'a'.repeat(32);
+    const server = await listen();
+    try {
+      expect(server.address).toBe('127.0.0.1');
+    } finally {
+      await server.close();
+    }
+  });
+
   it('still refuses when MCP_ALLOW_INSECURE_DEV is not exactly 1', async () => {
     process.env.MCP_ALLOW_INSECURE_DEV = 'true';
     const logs = captureStderr();

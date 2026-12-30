@@ -43,6 +43,7 @@ import { buildCredentials, getCredentials, type MimecastCredentials } from './ut
 import { registerResourceHandlers } from './resources.js';
 import { logger } from './utils/logger.js';
 import { verifyS2sHeader, S2S_HEADER } from './s2s-verify.js';
+import { KNOWN_PLACEHOLDER_SECRETS, MIN_S2S_SECRET_LENGTH } from './s2s-secret.js';
 
 /** Hosts the insecure-dev bypass is allowed to bind. Anything else is refused. */
 function isLoopbackBindHost(host: string): boolean {
@@ -56,7 +57,17 @@ function isLoopbackBindHost(host: string): boolean {
  * and `host` is loopback. The secret value is never written to logs.
  */
 function resolveHttpS2sSecret(host: string): string {
-  const secret = process.env.CONDUIT_S2S_SECRET || '';
+  const secret = process.env.CONDUIT_S2S_SECRET?.trim() ?? '';
+  if (KNOWN_PLACEHOLDER_SECRETS.has(secret.toLowerCase())) {
+    logger.error('Refusing to start HTTP transport: CONDUIT_S2S_SECRET is a known placeholder.');
+    process.exit(1);
+  }
+  if (secret && secret.length < MIN_S2S_SECRET_LENGTH) {
+    logger.error(
+      `Refusing to start HTTP transport: CONDUIT_S2S_SECRET is shorter than ${MIN_S2S_SECRET_LENGTH} characters.`,
+    );
+    process.exit(1);
+  }
   if (secret) return secret;
 
   if (process.env.MCP_ALLOW_INSECURE_DEV === '1') {

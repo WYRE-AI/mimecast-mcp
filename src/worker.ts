@@ -22,6 +22,7 @@ import { buildCredentials, type MimecastCredentials } from './utils/client.js';
 import { registerResourceHandlers } from './resources.js';
 import { logger } from './utils/logger.js';
 import { S2S_HEADER, verifyS2sHeader } from './s2s-verify.js';
+import { KNOWN_PLACEHOLDER_SECRETS, MIN_S2S_SECRET_LENGTH } from './s2s-secret.js';
 
 /** Worker bindings: vendor credentials, AUTH_MODE, CONDUIT_S2S_SECRET, CORS_ALLOWED_ORIGINS and the local-development flag MCP_ALLOW_INSECURE_DEV. */
 export interface Env {
@@ -33,21 +34,6 @@ export interface Env {
   MIMECAST_CLIENT_SECRET?: string;
   MIMECAST_REGION?: string;
 }
-
-const MIN_S2S_SECRET_LENGTH = 32;
-
-const KNOWN_PLACEHOLDER_SECRETS = new Set([
-  'replace-with-a-real-secret',
-  'your-s2s-secret',
-  'your-secret',
-  'changeme',
-  'change-me',
-  'placeholder',
-  'secret',
-  'example',
-  'replace-me',
-  's2s-secret',
-]);
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
