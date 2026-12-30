@@ -317,6 +317,10 @@ async function startStdioTransport(): Promise<void> {
 // ─── HTTP Streaming Transport ───────────────────────────────────────────────────
 
 export async function startHttpTransport(): Promise<HttpServer> {
+  if (process.env.AUTH_MODE && process.env.AUTH_MODE !== 'env' && process.env.AUTH_MODE !== 'gateway') {
+    logger.error('Invalid AUTH_MODE: expected "env" or "gateway".');
+    process.exit(1);
+  }
   const port = parseInt(process.env.MCP_HTTP_PORT || '8080', 10);
   const host = process.env.MCP_HTTP_HOST || '127.0.0.1';
   const isGatewayMode = process.env.AUTH_MODE === 'gateway';

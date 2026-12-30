@@ -23,6 +23,7 @@ import { registerResourceHandlers } from './resources.js';
 import { logger } from './utils/logger.js';
 import { S2S_HEADER, verifyS2sHeader } from './s2s-verify.js';
 
+/** Worker bindings: vendor credentials, AUTH_MODE, CONDUIT_S2S_SECRET, CORS_ALLOWED_ORIGINS and the local-development flag MCP_ALLOW_INSECURE_DEV. */
 export interface Env {
   AUTH_MODE?: string;
   CONDUIT_S2S_SECRET?: string;
@@ -32,6 +33,8 @@ export interface Env {
   MIMECAST_CLIENT_SECRET?: string;
   MIMECAST_REGION?: string;
 }
+
+const MIN_S2S_SECRET_LENGTH = 32;
 
 const KNOWN_PLACEHOLDER_SECRETS = new Set([
   'replace-with-a-real-secret',
@@ -64,6 +67,10 @@ function withCors(res: Response, request: Request, env: Env): Response {
   const headers = new Headers(res.headers);
   for (const [k, v] of Object.entries(CORS_HEADERS)) headers.set(k, v);
   headers.delete('Access-Control-Allow-Origin');
+  if (env.CORS_ALLOWED_ORIGINS?.trim() &&
+      !headers.get('Vary')?.split(',').some((value) => value.trim().toLowerCase() === 'origin')) {
+    headers.append('Vary', 'Origin');
+  }
   const origin = request.headers.get('Origin');
   if (
     origin &&
@@ -71,7 +78,7 @@ function withCors(res: Response, request: Request, env: Env): Response {
     env.CORS_ALLOWED_ORIGINS?.split(',').some((entry) => entry.trim() === origin)
   ) {
     headers.set('Access-Control-Allow-Origin', origin);
-    headers.append('Vary', 'Origin');
+
   }
   return new Response(res.body, {
     status: res.status,
@@ -192,6 +199,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
 
   const secret = env.CONDUIT_S2S_SECRET?.trim() ?? '';
   if (
+    (secret.length > 0 && secret.length < MIN_S2S_SECRET_LENGTH) ||
     KNOWN_PLACEHOLDER_SECRETS.has(secret.toLowerCase()) ||
     (!secret && env.MCP_ALLOW_INSECURE_DEV !== '1')
   ) {
@@ -201,6 +209,10 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     return json({
       error: 'Missing or invalid X-Gateway-S2S header: this endpoint only accepts requests signed by the gateway.',
     }, 401);
+  }
+
+  if (env.AUTH_MODE && env.AUTH_MODE !== 'env' && env.AUTH_MODE !== 'gateway') {
+    return json({ error: 'Invalid AUTH_MODE: expected "env" or "gateway".' }, 400);
   }
 
   let creds: MimecastCredentials | undefined;

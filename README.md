@@ -13,6 +13,8 @@ This is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) serve
 
 ### Behind Conduit (supported)
 
+Behind Conduit, CONDUIT_S2S_SECRET is the per-vendor key Conduit issues, not a shared master secret.
+
 Conduit runs `mimecast-mcp` as a container sidecar and calls it through the Conduit gateway.
 The gateway signs every `/mcp` request with `X-Gateway-S2S`. The sidecar receives its own
 `CONDUIT_S2S_SECRET`. This is the supported production path.
@@ -64,7 +66,7 @@ Copy [`.env.example`](.env.example) and set the variables below.
 | `MCP_HTTP_HOST` | No | Bind address when `MCP_TRANSPORT=http`. Defaults to `127.0.0.1`. The container image sets `0.0.0.0`. |
 | `MCP_HTTP_PORT` | No | HTTP port. Defaults to `8080`. |
 
-`/health` and `/healthz` stay unauthenticated and do not read credentials. The stdio transport does not use `CONDUIT_S2S_SECRET`.
+`/health` and `/healthz` are health checks (no credentials required) and do not read credentials. The stdio transport does not use `CONDUIT_S2S_SECRET`.
 
 ### HTTP authentication
 

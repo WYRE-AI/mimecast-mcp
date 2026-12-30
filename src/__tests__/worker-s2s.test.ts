@@ -122,3 +122,33 @@ describe('Worker CORS', () => {
     expect(res.headers.get(allowOrigin)).toBeNull();
   });
 });
+
+describe('Worker configuration boundaries', () => {
+  it.each([undefined, '1'])('rejects 31 characters with dev flag %s', async (flag) => {
+    expect((await post({ CONDUIT_S2S_SECRET: 'a'.repeat(31), MCP_ALLOW_INSECURE_DEV: flag })).status).toBe(503);
+  });
+  it.each([undefined, '', 'env', 'gateway'])('serves 32 characters with mode %s', async (mode) => {
+    const key = 'a'.repeat(32);
+    const res = await post({ CONDUIT_S2S_SECRET: key, AUTH_MODE: mode }, sign(key), origin, {
+      'X-Mimecast-Client-ID': 'id', 'X-Mimecast-Client-Secret': 'key',
+    });
+    expect(res.status).toBe(200);
+  });
+  it('checks signing before rejecting unknown mode', async () => {
+    const env = { ...configured, AUTH_MODE: 'invalid' };
+    expect((await post(env)).status).toBe(401);
+    expect((await post({ AUTH_MODE: 'invalid' })).status).toBe(503);
+    const res = await post(env, sign());
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Invalid AUTH_MODE: expected "env" or "gateway".' });
+  });
+  it.each([undefined, 'https://denied.example'])('varies responses with Origin %s', async (value) => {
+    for (const path of ['/health', '/mcp', '/missing']) {
+      const res = await worker.fetch(new Request('https://worker.local' + path, {
+        headers: value ? { Origin: value } : {},
+      }), { CORS_ALLOWED_ORIGINS: origin });
+      expect(res.headers.get('Vary')).toBe('Origin');
+      expect(res.headers.get(allowOrigin)).toBeNull();
+    }
+  });
+});
