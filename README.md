@@ -61,7 +61,7 @@ Copy [`.env.example`](.env.example) and set the variables below.
 | `MIMECAST_REGION` | No | Tenant grid label: `us` (default), `eu`, `de`, `au`, `za`, `ca`, `offshore`, or `je`. API 2.0 client-credentials calls all use `https://api.services.mimecast.com`. Regional hosts such as `eu-api.mimecast.com` are API 1.0 only and do not accept this server's OAuth flow. |
 | `MCP_TRANSPORT` | No | `stdio` (default) or `http` |
 | `AUTH_MODE` | No | `gateway` (Docker image and Compose default) or `env`. Gateway mode requires `X-Mimecast-Client-ID` and `X-Mimecast-Client-Secret` on each `/mcp` request and never falls back to `MIMECAST_*`. `env` uses those variables only after S2S auth succeeds. |
-| `CONDUIT_S2S_SECRET` | Yes for HTTP | Service-to-service secret. The HTTP server logs an error and exits non-zero when this is empty. Compose will not start without it. Never commit a real value. |
+| `CONDUIT_S2S_SECRET` | Yes for HTTP | Service-to-service secret of at least 32 characters after trimming surrounding whitespace. Short secrets prevent startup even in dev mode. The HTTP server logs an error and exits non-zero when this is empty. Compose will not start without it. Never commit a real value. |
 | `MCP_ALLOW_INSECURE_DEV` | No | Set to `1` only for local development to start HTTP without `CONDUIT_S2S_SECRET`. The process logs a warning and does not enforce `X-Gateway-S2S`. Startup is refused unless `MCP_HTTP_HOST` is loopback (`127.0.0.1`, `localhost`, or `::1`). |
 | `MCP_HTTP_HOST` | No | Bind address when `MCP_TRANSPORT=http`. Defaults to `127.0.0.1`. The container image sets `0.0.0.0`. |
 | `MCP_HTTP_PORT` | No | HTTP port. Defaults to `8080`. |
@@ -108,12 +108,12 @@ claude mcp add mimecast-mcp \
 
 ### Docker
 
-The image listens on `0.0.0.0` inside the container (`MCP_HTTP_HOST`) and defaults to `AUTH_MODE=gateway`. Publish the port on loopback and pass the S2S secret. In gateway mode, Mimecast credentials arrive on each request as headers; they are not read from the environment.
+The image listens on `0.0.0.0` inside the container (`MCP_HTTP_HOST`) and defaults to `AUTH_MODE=gateway`. Export `CONDUIT_S2S_SECRET` in your shell before running the examples below. Publish the port on loopback. In gateway mode, Mimecast credentials arrive on each request as headers; they are not read from the environment.
 
 ```bash
 docker build -t mimecast-mcp .
 docker run \
-  -e CONDUIT_S2S_SECRET=your-s2s-secret \
+  -e CONDUIT_S2S_SECRET \
   -p 127.0.0.1:8080:8080 \
   mimecast-mcp
 ```
@@ -121,14 +121,14 @@ docker run \
 Compose refuses to start when `CONDUIT_S2S_SECRET` is unset, defaults `AUTH_MODE` to `gateway`, and publishes `127.0.0.1:8080:8080`:
 
 ```bash
-CONDUIT_S2S_SECRET=your-s2s-secret docker compose up
+docker compose up
 ```
 
 Single-tenant HTTP (`AUTH_MODE=env`) still requires the S2S secret, then uses `MIMECAST_CLIENT_ID` and `MIMECAST_CLIENT_SECRET`:
 
 ```bash
 docker run \
-  -e CONDUIT_S2S_SECRET=your-s2s-secret \
+  -e CONDUIT_S2S_SECRET \
   -e AUTH_MODE=env \
   -e MIMECAST_CLIENT_ID=your-value \
   -e MIMECAST_CLIENT_SECRET=your-value \
